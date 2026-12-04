@@ -113,14 +113,36 @@ def test_tulis_ulang_llm_yang_sederhana_tetap_dibakukan(monkeypatch):
     assert dicari == [engine.KUERI_DAFTAR["daftar_penyakit"]]
 
 
-def test_salam_tidak_mencari_dokumen(monkeypatch):
-    _, dicari = _pasang(monkeypatch, {
+def test_salam_dan_tanaman_lain_tidak_mencari_dokumen(monkeypatch):
+    panggilan, dicari = _pasang(monkeypatch, {
         engine.SYSTEM_PROMPT_PAHAMI: '```json\n{"jenis": "sapaan", "kueri": ""}\n```',
         engine.SYSTEM_PROMPT_SAPAAN: "Halo! Silakan tanya soal padi Anda.",
     })
     hasil = engine.answer("halo", percakapan=True)
     assert dicari == []
     assert hasil["jenis"] == "sapaan" and hasil["contexts"] == []
+
+    # Skenario F-05: tanaman selain padi dijawab "di luar cakupan" tanpa LLM,
+    # tanpa retrieval, dan tanpa sumber, walaupun jawaban daftar penyakit padi
+    # sudah tersimpan (dulu "apa saja penyakit jagung" dibakukan menjadi
+    # daftar penyakit padi).
+    panggilan.clear()
+    simpanan.simpan(engine.KUERI_DAFTAR["daftar_penyakit"],
+                    {"answer": "Blas [1].", "contexts": [], "usage": {}}, None, None)
+    for pesan in ("APA SAJA PENYAKIT JAGUNG", "hama kedelai gmn ngatasinya",
+                  "penggerek batang jagung gimana ngendaliinnya"):
+        hasil = engine.answer(pesan, percakapan=True)
+        assert hasil["jenis"] == "di_luar_cakupan" and hasil["contexts"] == [], pesan
+        assert "khusus" in hasil["answer"] and "Blas" not in hasil["answer"]
+    assert panggilan == [] and dicari == []
+
+    assert engine.tanaman_lain("hama ulat di kebun sawit") == "kelapa sawit"
+    # Menyebut padi, bahan pestisida nabati, atau kata yang hanya mirip: tetap diproses
+    for pesan in ("penyakit padi yang mirip bulai jagung", "rotasi padi dengan kedelai",
+                  "pestisida nabati dari bawang putih untuk wereng",
+                  "ekstrak cabai untuk walang sangit", "fotokopi panduan blas",
+                  "bercak cokelat pada daun"):
+        assert engine.tanaman_lain(pesan) is None, pesan
 
 
 def test_cadangan_bila_llm_pemaham_gagal(monkeypatch):
@@ -321,3 +343,4 @@ def test_jawaban_pengendalian_memakai_panduan_dan_konteks_lebih_banyak(monkeypat
     simpanan.kosongkan_memori()
     engine.answer("gejala blas", percakapan=True)
     assert "### Pengendalian kimia" not in panggilan[-1]["prompt"]
+

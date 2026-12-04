@@ -89,7 +89,7 @@ def chat():
     # pertanyaan pertama terasa seperti mengobrol biasa tanpa catatan tambahan.
     tafsiran = pertanyaan_mandiri if (riwayat and hasil.get("jenis") != "sapaan") else question
     usulan = []
-    if config.TAMPILKAN_SARAN and hasil.get("jenis") != "sapaan":
+    if config.TAMPILKAN_SARAN and hasil.get("jenis") not in ("sapaan", "di_luar_cakupan"):
         # Saran pertanyaan lanjutan (aturan, tanpa LLM); lihat rag_core/saran.py
         usulan = saran.saran_lanjutan(pertanyaan_mandiri, hasil["answer"])
     # Nomor rujukan diurutkan ulang 1, 2, 3, ... agar jumlah dan nomor sumber

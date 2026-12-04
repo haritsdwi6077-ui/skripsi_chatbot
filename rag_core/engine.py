@@ -792,6 +792,48 @@ def _usage(hasil: dict) -> dict:
                                       "reasoning_tokens", "total_tokens")}
 
 
+# Tanaman selain padi (skenario uji F-05). Pesan yang menyebut salah satunya
+# tanpa menyebut padi langsung dijawab "di luar cakupan", tanpa mencari dokumen
+# dan tanpa sumber. Tanpa pemeriksaan ini, "apa saja penyakit jagung" dibakukan
+# menjadi kueri daftar penyakit PADI, sehingga yang tampil daftar penyakit padi.
+# Bawang, cabai, dan tembakau sengaja tidak dimasukkan karena sering disebut
+# sebagai bahan pestisida nabati untuk hama padi.
+TANAMAN_LAIN = (
+    ("jagung", ("jagung", "maize", "corn")),
+    ("kedelai", ("kedelai", "kedele", "soybean")),
+    ("kacang tanah", ("kacang tanah",)),
+    ("singkong", ("singkong", "ubi kayu")),
+    ("ubi jalar", ("ubi jalar",)),
+    ("kentang", ("kentang",)),
+    ("tomat", ("tomat",)),
+    ("tebu", ("tebu",)),
+    ("kelapa sawit", ("kelapa sawit", "sawit")),
+    ("kakao", ("kakao",)),
+    ("kopi", ("kopi",)),
+    ("karet", ("karet",)),
+    ("gandum", ("gandum", "wheat")),
+    ("sorgum", ("sorgum",)),
+)
+POLA_PADI = re.compile(r"\b(padi|beras|gabah|rice|paddy)\b")
+PESAN_DI_LUAR_CAKUPAN = (
+    "Maaf, Tanya Padi khusus membahas hama dan penyakit tanaman padi, jadi "
+    "pertanyaan tentang {tanaman} belum bisa dijawab. Kalau yang Anda maksud "
+    "hama atau penyakit pada padi, silakan tanyakan lagi dengan menyebut kata padi."
+)
+
+
+def tanaman_lain(teks: str) -> str | None:
+    """Nama tanaman selain padi yang disebut pesan, atau None bila tidak ada
+    atau pesan juga menyebut padi."""
+    teks = (teks or "").lower()
+    if POLA_PADI.search(teks):
+        return None
+    for nama, kata in TANAMAN_LAIN:
+        if any(re.search(rf"\b{re.escape(k)}\b", teks) for k in kata):
+            return nama
+    return None
+
+
 def answer_percakapan(question: str, top_k: int | None = None, model: str | None = None,
                       riwayat: list[dict] | None = None) -> dict:
     """Jalur aplikasi web: pahami pesan, lalu jawab seperti asisten AI pada umumnya.
@@ -808,6 +850,19 @@ def answer_percakapan(question: str, top_k: int | None = None, model: str | None
     """
     t0 = time.perf_counter()
     riwayat = rapikan_riwayat(riwayat)
+
+    tanaman = tanaman_lain(question)
+    if tanaman:
+        return {
+            "answer": PESAN_DI_LUAR_CAKUPAN.format(tanaman=tanaman),
+            "contexts": [],
+            "pertanyaan_mandiri": question,
+            "jenis": "di_luar_cakupan",
+            "timing": {"rewrite_s": 0.0, "retrieval_s": 0.0, "generation_s": 0.0,
+                       "total_s": round(time.perf_counter() - t0, 3)},
+            "usage": {},
+        }
+
     jenis, kueri, rewrite_s = pahami_pertanyaan(question, riwayat, model=model)
 
     if jenis == "sapaan":
