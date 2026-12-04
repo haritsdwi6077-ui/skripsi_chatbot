@@ -437,8 +437,11 @@ SYSTEM_PROMPT_PAHAMI = (
     "Tugas Anda:\n"
     "1. Tentukan jenis pesan. Pilih \"sapaan\" bila pesan hanya berisi salam, "
     "ucapan terima kasih, basa-basi, atau pertanyaan tentang aplikasi ini, "
-    "misalnya \"halo\", \"makasih\", atau \"kamu bisa bantu apa\". Selain itu "
-    "pilih \"pertanyaan\".\n"
+    "misalnya \"halo\", \"makasih\", atau \"kamu bisa bantu apa\". Pilih juga "
+    "\"sapaan\" bila pesan tidak berkaitan dengan padi, hama, penyakit, atau "
+    "budidaya tanaman, misalnya menanyakan seseorang atau hal lain. Pesan seperti "
+    "itu jangan diubah menjadi pertanyaan tentang padi, walaupun percakapan "
+    "sebelumnya membahas padi. Selain itu pilih \"pertanyaan\".\n"
     "2. Untuk jenis \"pertanyaan\", tulis ulang pesan menjadi satu kalimat tanya "
     "bahasa Indonesia baku yang lengkap dan bisa dipahami tanpa membaca "
     "percakapan sebelumnya. Perbaiki salah ketik dan singkatan. Ganti kata "
@@ -522,8 +525,11 @@ SYSTEM_PROMPT_SAPAAN = (
     "penyakit tanaman padi. Balas pesan pengguna dengan ramah dan singkat (1-2 "
     "kalimat) dalam bahasa Indonesia sehari-hari. Bila sesuai, sampaikan bahwa "
     "pengguna boleh langsung bertanya atau menceritakan apa yang terlihat di "
-    "sawah dengan bahasanya sendiri. Jangan memberi informasi teknis tentang "
-    "hama atau penyakit, dan jangan memberi daftar contoh pertanyaan."
+    "sawah dengan bahasanya sendiri. Bila pesan menanyakan hal di luar hama dan "
+    "penyakit padi, misalnya tentang seseorang, sampaikan dengan sopan bahwa "
+    "Tanya Padi hanya membahas hama dan penyakit tanaman padi. Jangan memberi "
+    "informasi teknis tentang hama atau penyakit, dan jangan memberi daftar "
+    "contoh pertanyaan."
 )
 
 SYSTEM_PROMPT_PERCAKAPAN = (
@@ -815,6 +821,29 @@ TANAMAN_LAIN = (
     ("sorgum", ("sorgum",)),
 )
 POLA_PADI = re.compile(r"\b(padi|beras|gabah|rice|paddy)\b")
+# Pengaman kueri daftar: "kenal dafa ga?" pernah dipahami LLM sebagai pertanyaan
+# daftar hama dan penyakit padi. Kueri daftar baku hanya dipakai bila pesan asli
+# memuat kata yang berkaitan dengan padi, hama/penyakit, atau permintaan daftar
+# dan lanjutan ("jenis", "lainnya"); selain itu dijawab di luar cakupan.
+KATA_RANAH = set("""
+hama penyakit padi tanaman sawah daun batang akar bulir malai gabah beras bibit
+benih serangga ulat jamur bakteri virus gejala opt pestisida panen tanam pupuk
+lain lainnya selain lagi sebut sebutkan sebutin jenis macam daftar contoh
+rice paddy pest pests disease diseases
+""".split())
+PESAN_DI_LUAR_TOPIK = (
+    "Maaf, Tanya Padi hanya bisa menjawab pertanyaan tentang hama dan penyakit "
+    "tanaman padi. Silakan tanyakan hal yang berkaitan dengan padi."
+)
+
+
+def ada_kata_ranah(teks: str) -> bool:
+    """True bila pesan menyebut hama/penyakit yang dikenali, kata aspek, atau kata ranah padi."""
+    if saran.cari_topik(teks):
+        return True
+    return any(k in KATA_RANAH or _aspek_kata(k) for k in _token(teks))
+
+
 PESAN_DI_LUAR_CAKUPAN = (
     "Maaf, Tanya Padi khusus membahas hama dan penyakit tanaman padi, jadi "
     "pertanyaan tentang {tanaman} belum bisa dijawab. Kalau yang Anda maksud "
@@ -878,6 +907,17 @@ def answer_percakapan(question: str, top_k: int | None = None, model: str | None
             "timing": {"rewrite_s": rewrite_s, "retrieval_s": 0.0,
                        "generation_s": hasil["latency_s"], "total_s": round(t1 - t0, 3)},
             "usage": _usage(hasil),
+        }
+
+    if kueri in KUERI_DAFTAR.values() and not ada_kata_ranah(question):
+        return {
+            "answer": PESAN_DI_LUAR_TOPIK,
+            "contexts": [],
+            "pertanyaan_mandiri": question,
+            "jenis": "di_luar_cakupan",
+            "timing": {"rewrite_s": rewrite_s, "retrieval_s": 0.0, "generation_s": 0.0,
+                       "total_s": round(time.perf_counter() - t0, 3)},
+            "usage": {},
         }
 
     baku = adalah_kueri_baku(kueri)

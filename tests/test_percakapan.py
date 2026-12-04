@@ -113,7 +113,7 @@ def test_tulis_ulang_llm_yang_sederhana_tetap_dibakukan(monkeypatch):
     assert dicari == [engine.KUERI_DAFTAR["daftar_penyakit"]]
 
 
-def test_salam_dan_tanaman_lain_tidak_mencari_dokumen(monkeypatch):
+def test_salam_dan_pesan_di_luar_cakupan_tidak_mencari_dokumen(monkeypatch):
     panggilan, dicari = _pasang(monkeypatch, {
         engine.SYSTEM_PROMPT_PAHAMI: '```json\n{"jenis": "sapaan", "kueri": ""}\n```',
         engine.SYSTEM_PROMPT_SAPAAN: "Halo! Silakan tanya soal padi Anda.",
@@ -143,6 +143,17 @@ def test_salam_dan_tanaman_lain_tidak_mencari_dokumen(monkeypatch):
                   "ekstrak cabai untuk walang sangit", "fotokopi panduan blas",
                   "bercak cokelat pada daun"):
         assert engine.tanaman_lain(pesan) is None, pesan
+
+    # Pesan di luar topik yang keliru dipahami LLM sebagai pertanyaan daftar
+    # ("kenal dafa ga?") tidak diubah menjadi daftar hama dan penyakit padi
+    daftar = '{"jenis": "pertanyaan", "aspek": "daftar_hama_penyakit", "topik": "", "kueri": "Apa saja hama dan penyakit padi?"}'
+    _, dicari = _pasang(monkeypatch, {engine.SYSTEM_PROMPT_PAHAMI: daftar,
+                                      engine.SYSTEM_PROMPT_PERCAKAPAN: "Wereng [1]."})
+    hasil = engine.answer("kenal dafa ga?", percakapan=True)
+    assert hasil["jenis"] == "di_luar_cakupan" and hasil["contexts"] == [] and dicari == []
+    # Permintaan lanjutan yang wajar tetap dibakukan
+    hasil = engine.answer("yang lainnya apa aja", percakapan=True)
+    assert hasil["pertanyaan_mandiri"] == engine.KUERI_DAFTAR["daftar_hama_penyakit"]
 
 
 def test_cadangan_bila_llm_pemaham_gagal(monkeypatch):
