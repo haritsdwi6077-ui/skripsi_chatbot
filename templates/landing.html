@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tanya Padi: Asisten Hama &amp; Penyakit Padi</title>
-<meta name="description" content="Tanya jawab gejala, penyebab, dan cara pengendalian hama serta penyakit padi. Jawaban disusun dari 153 dokumen rujukan pertanian dan menunjukkan sumbernya.">
+<meta name="description" content="Tanya jawab gejala, penyebab, dan cara pengendalian hama serta penyakit padi. Jawaban disusun dari {% if jumlah %}{{ jumlah.dokumen|angka }} {% endif %}dokumen rujukan pertanian dan menunjukkan sumbernya.">
 <meta name="theme-color" content="#0D1A17">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
 <script>document.documentElement.classList.add("js")</script>
@@ -45,7 +45,7 @@
         <div class="col-lg-6 isi-pahlawan">
           <p class="label-hijau"><span class="tanda" aria-hidden="true"><svg class="logo"><use href="#logo"/></svg></span>Asisten hama dan penyakit padi</p>
           <h1 class="judul-besar">Tanya hama dan penyakit padi, <span class="lime">dijawab dari dokumen rujukan</span></h1>
-          <p class="pengantar">Ceritakan gejala di sawah dengan bahasa sehari-hari. Tanya Padi mencari jawabannya di 153 dokumen pertanian, lalu menunjukkan sumbernya.</p>
+          <p class="pengantar">Ceritakan gejala di sawah dengan bahasa sehari-hari. Tanya Padi mencari jawabannya di {% if jumlah %}{{ jumlah.dokumen|angka }} {% endif %}dokumen pertanian, lalu menunjukkan sumbernya.</p>
           <div class="d-flex flex-wrap align-items-center gap-3 ajakan">
             <a class="btn btn-padi btn-lg" href="{{ url_for('tanya') }}">Mulai bertanya</a>
             <a class="btn btn-garis btn-lg" href="#cara-kerja"><svg class="ikon" aria-hidden="true"><use href="#i-putar"/></svg>Lihat cara kerja</a>
@@ -92,11 +92,13 @@
           <div class="kartu kartu-angka h-100">
             <p class="label-hijau"><span class="tanda" aria-hidden="true"><svg class="logo"><use href="#logo"/></svg></span>Kenalan dengan Tanya Padi</p>
             <div class="angka-grid">
-              <div><p class="angka"><span data-hitung="153">153</span></p><p class="angka-ket">dokumen rujukan pertanian</p></div>
-              <div><p class="angka"><span data-hitung="8576">8.576</span></p><p class="angka-ket">potongan teks yang bisa dicari</p></div>
+              {%- if jumlah %}
+              <div><p class="angka"><span data-hitung="{{ jumlah.dokumen }}">{{ jumlah.dokumen|angka }}</span></p><p class="angka-ket">dokumen rujukan pertanian</p></div>
+              <div><p class="angka"><span data-hitung="{{ jumlah.potongan }}">{{ jumlah.potongan|angka }}</span></p><p class="angka-ket">potongan teks yang bisa dicari</p></div>
+              {%- endif %}
               <div class="angka-sorot"><p class="angka"><span data-hitung="2">2</span>×</p><p class="angka-ket">skor ketepatan fakta dibanding LLM tanpa dokumen</p></div>
             </div>
-            <p class="catatan-kecil">Skor ketepatan fakta (<i>factual correctness</i>) dari evaluasi RAGAS pada 40 pertanyaan uji: 0,465 dengan dokumen rujukan dan 0,229 tanpa dokumen rujukan.</p>
+            <p class="catatan-kecil">Skor ketepatan fakta (<i>factual correctness</i>) dari evaluasi RAGAS pada 40 pertanyaan uji, saat basis pengetahuan berisi 152 dokumen: 0,465 dengan dokumen rujukan dan 0,229 tanpa dokumen rujukan.</p>
           </div>
         </div>
         <div class="col-lg-7" data-muncul>
@@ -121,7 +123,7 @@
           <h2 class="judul-bagian">Empat langkah di balik setiap jawaban</h2>
           <ol class="alur list-unstyled">
             <li><h3>Anda bertanya</h3><p>Pakai bahasa sehari-hari. Model bahasa lebih dulu memahami maksud pesan Anda, termasuk singkatan, salah ketik, dan pertanyaan lanjutan.</p></li>
-            <li><h3>Sistem mencari</h3><p>Pertanyaan diubah menjadi vektor lalu dicocokkan dengan 8.576 potongan dokumen di Qdrant.</p></li>
+            <li><h3>Sistem mencari</h3><p>Pertanyaan diubah menjadi vektor lalu dicocokkan dengan {% if jumlah %}{{ jumlah.potongan|angka }} {% endif %}potongan dokumen di Qdrant.</p></li>
             <li><h3>Jawaban disusun</h3><p>Model bahasa merangkum potongan yang paling relevan tanpa menambah informasi dari luar dokumen.</p></li>
             <li><h3>Sumber ditampilkan</h3><p>Angka kecil di jawaban menunjuk dokumen dan halaman asal informasinya.</p></li>
           </ol>

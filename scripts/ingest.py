@@ -54,7 +54,7 @@ from dotenv import load_dotenv  # noqa: E402
 
 load_dotenv()
 
-from rag_core import config  # noqa: E402
+from rag_core import config, statistik  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data_source"
@@ -418,6 +418,10 @@ def main() -> None:
 
     print(f"\nSelesai dalam {(time.time() - t0) / 60:.1f} menit. "
           f"Jumlah point dalam collection: {vector_db.count()}")
+
+    # Angka di halaman depan ikut diperbarui
+    statistik.simpan(jumlah_dok, len(chunks), "ingest")
+    print(f"statistik_dokumen.json: {jumlah_dok} dokumen, {len(chunks)} potongan")
 
 
 if __name__ == "__main__":

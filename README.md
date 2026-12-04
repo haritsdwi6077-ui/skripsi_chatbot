@@ -87,6 +87,19 @@ python scripts/ingest.py --recreate --batch 100 --paralel 3 --jeda 5
 - Bila sering muncul `Jina 429`, turunkan `--paralel` atau naikkan `--jeda`.
 - PDF hasil scan dilaporkan di awal proses. Ubah dulu menjadi teks (OCR) atau buang.
 
+### Angka di halaman depan
+
+Jumlah dokumen dan potongan teks di landing dibaca dari
+`rag_core/data/statistik_dokumen.json`, bukan diketik di HTML. Berkas ini ditulis
+otomatis oleh `scripts/ingest.py` setiap selesai mengunggah. Untuk mengambil angka
+langsung dari isi Qdrant:
+
+```bash
+python scripts/hitung_dokumen.py
+```
+
+Commit `statistik_dokumen.json`, lalu deploy ulang.
+
 ### Retrieval beragam (MMR)
 
 Korpus memuat banyak artikel tentang blas, sehingga pada pertanyaan umum

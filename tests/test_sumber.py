@@ -36,7 +36,18 @@ def test_csv_mencakup_semua_dokumen_sumber():
     pdf = {str(p.relative_to(ROOT / "data_source")).replace("\\", "/")
            for p in (ROOT / "data_source").rglob("*.pdf")}
     sumber._daftar.cache_clear()
-    assert pdf and pdf <= set(sumber._daftar())
+    assert pdf and {sumber._kunci(b) for b in pdf} <= set(sumber._daftar())
+
+
+def test_berkas_berekstensi_ganda_tetap_cocok_dengan_csv(monkeypatch, tmp_path):
+    csv = tmp_path / "tautan.csv"
+    csv.write_text("berkas,judul,tautan\nBlas/024_x.pdf,Judul Resmi,https://doi.org/10.1/x\n", encoding="utf-8")
+    monkeypatch.setattr(sumber, "BERKAS_CSV", csv)
+    sumber._daftar.cache_clear()
+    assert sumber.judul("Blas/024_x.pdf.pdf") == "Judul Resmi"
+    assert sumber.tautan("Blas/024_x.pdf.pdf", 3) == "https://doi.org/10.1/x"
+    assert sumber.judul_rapi("WBC/075_Prosiding_IPB_2018.pdf.pdf") == "Prosiding IPB 2018"
+    sumber._daftar.cache_clear()
 
 
 def test_hanya_sumber_yang_dikutip():

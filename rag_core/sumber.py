@@ -26,13 +26,20 @@ from rag_core import config
 BERKAS_CSV = Path(__file__).resolve().parent / "data" / "tautan_sumber.csv"
 
 
+def _kunci(berkas: str) -> str:
+    """Kunci pencarian di CSV. Beberapa berkas tersimpan dengan ekstensi ganda
+    (".pdf.pdf"); kuncinya disamakan menjadi ".pdf" agar tetap cocok dengan CSV
+    tanpa perlu mengganti nama berkas dan meng-ingest ulang."""
+    return re.sub(r"(?:\.pdf)+$", ".pdf", (berkas or "").strip(), flags=re.IGNORECASE)
+
+
 @lru_cache(maxsize=1)
 def _daftar() -> dict[str, dict]:
     if not BERKAS_CSV.exists():
         return {}
     with BERKAS_CSV.open(encoding="utf-8") as f:
         return {
-            (r.get("berkas") or "").strip(): {
+            _kunci(r.get("berkas") or ""): {
                 "judul": (r.get("judul") or "").strip(),
                 "tautan": (r.get("tautan") or "").strip(),
             }
@@ -44,7 +51,7 @@ def _daftar() -> dict[str, dict]:
 def judul_rapi(berkas: str) -> str:
     """Nama berkas tanpa folder, nomor urut, garis bawah, dan ekstensi."""
     nama = (berkas or "").rsplit("/", 1)[-1]
-    nama = re.sub(r"\.pdf$", "", nama, flags=re.IGNORECASE)
+    nama = re.sub(r"(?:\.pdf)+$", "", nama, flags=re.IGNORECASE)
     nama = re.sub(r"^\d+[_\-\s]+", "", nama)
     nama = re.sub(r"[_]+", " ", nama).strip()
     return nama or berkas
@@ -54,7 +61,7 @@ def tautan(berkas: str, halaman: int | None = None) -> str | None:
     """Tautan yang bisa diklik untuk satu sumber, atau None bila tidak tersedia."""
     if not berkas or berkas == "-":
         return None
-    resmi = _daftar().get(berkas, {}).get("tautan")
+    resmi = _daftar().get(_kunci(berkas), {}).get("tautan")
     if resmi:
         # Tautan resmi yang langsung ke berkas PDF tetap dibuka di halaman yang dikutip
         if halaman and "#" not in resmi and re.search(r"\.pdf$", resmi, flags=re.IGNORECASE):
@@ -68,7 +75,7 @@ def tautan(berkas: str, halaman: int | None = None) -> str | None:
 
 
 def judul(berkas: str) -> str:
-    return _daftar().get(berkas, {}).get("judul") or judul_rapi(berkas)
+    return _daftar().get(_kunci(berkas), {}).get("judul") or judul_rapi(berkas)
 
 
 def rincian(nomor: int, ctx: dict) -> dict:

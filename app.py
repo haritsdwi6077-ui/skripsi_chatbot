@@ -16,9 +16,15 @@ import os
 
 from flask import Flask, jsonify, redirect, render_template, request, url_for
 
-from rag_core import config, engine, saran
+from rag_core import config, engine, saran, statistik
 
 app = Flask(__name__)
+
+
+@app.template_filter("angka")
+def angka_id(n: int) -> str:
+    """9008 -> "9.008" (pemisah ribuan pakai titik)."""
+    return f"{int(n):,}".replace(",", ".")
 
 
 TAMPILKAN_MODE = os.environ.get("TAMPILKAN_MODE", "1").strip() != "0"
@@ -31,7 +37,7 @@ def landing():
     # Alamat lama seperti /?mode=llm tetap diarahkan ke halaman tanya jawab
     if request.args.get("mode") or request.args.get("q"):
         return redirect(url_for("tanya", **request.args))
-    return render_template("landing.html", versi=ASET_VERSI)
+    return render_template("landing.html", versi=ASET_VERSI, jumlah=statistik.baca())
 
 
 @app.get("/tanya")
