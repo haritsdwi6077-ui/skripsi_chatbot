@@ -151,6 +151,20 @@ def test_salam_dan_pesan_di_luar_cakupan_tidak_mencari_dokumen(monkeypatch):
                                       engine.SYSTEM_PROMPT_PERCAKAPAN: "Wereng [1]."})
     hasil = engine.answer("kenal dafa ga?", percakapan=True)
     assert hasil["jenis"] == "di_luar_cakupan" and hasil["contexts"] == [] and dicari == []
+    # "dafa" (dikira "daftar") yang ditulis ulang LLM menjadi kueri bebas juga ditolak,
+    # baik sebagai pesan pertama maupun di tengah percakapan
+    bebas = '{"jenis": "pertanyaan", "aspek": "lainnya", "topik": "", "kueri": "Daftar hama dan penyakit padi?"}'
+    _, dicari = _pasang(monkeypatch, {engine.SYSTEM_PROMPT_PAHAMI: bebas,
+                                      engine.SYSTEM_PROMPT_PERCAKAPAN: "Tungro [1]."})
+    riwayat = [{"question": "apa penyakit padi", "answer": "Blas [1]."}]
+    for r in (None, riwayat):
+        hasil = engine.answer("dafa", percakapan=True, riwayat=r)
+        assert hasil["jenis"] == "di_luar_cakupan" and dicari == []
+    # Pertanyaan lanjutan singkat di tengah percakapan tetap diproses
+    assert not engine.di_luar_topik("terus?", riwayat)
+    assert not engine.di_luar_topik("kok menguning ya")
+    _pasang(monkeypatch, {engine.SYSTEM_PROMPT_PAHAMI: daftar,
+                          engine.SYSTEM_PROMPT_PERCAKAPAN: "Wereng [1]."})
     # Permintaan lanjutan yang wajar tetap dibakukan
     hasil = engine.answer("yang lainnya apa aja", percakapan=True)
     assert hasil["pertanyaan_mandiri"] == engine.KUERI_DAFTAR["daftar_hama_penyakit"]

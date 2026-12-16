@@ -16,7 +16,7 @@ import os
 
 from flask import Flask, jsonify, redirect, render_template, request, url_for
 
-from rag_core import config, engine, saran, statistik
+from rag_core import config, engine, llm, saran, statistik
 
 app = Flask(__name__)
 
@@ -80,9 +80,16 @@ def chat():
         else:
             hasil = engine.answer(question, riwayat=riwayat,
                                   percakapan=config.PAHAMI_PERTANYAAN)
-    except Exception as exc:  # noqa: BLE001
+    except llm.BatasPemakaianLLM:
+        # Batas token per menit layanan LLM (Groq) tercapai dan jedanya terlalu lama
+        app.logger.exception("Batas pemakaian LLM tercapai")
+        return jsonify({"error": "Tanya Padi sedang menerima banyak pertanyaan. "
+                                 "Tunggu sekitar satu menit, lalu kirim ulang pertanyaan Anda."}), 429
+    except Exception:  # noqa: BLE001
+        # Rincian galat hanya dicatat di log server, tidak ditampilkan ke pengguna
         app.logger.exception("Gagal memproses pertanyaan")
-        return jsonify({"error": f"Sistem gagal memproses pertanyaan: {exc}"}), 500
+        return jsonify({"error": "Maaf, terjadi gangguan saat memproses pertanyaan. "
+                                 "Silakan kirim ulang beberapa saat lagi."}), 500
 
     pertanyaan_mandiri = hasil.get("pertanyaan_mandiri", question)
     # Tafsiran hanya ditampilkan untuk pertanyaan lanjutan (ada riwayat), agar

@@ -821,19 +821,31 @@ TANAMAN_LAIN = (
     ("sorgum", ("sorgum",)),
 )
 POLA_PADI = re.compile(r"\b(padi|beras|gabah|rice|paddy)\b")
-# Pengaman kueri daftar: "kenal dafa ga?" pernah dipahami LLM sebagai pertanyaan
-# daftar hama dan penyakit padi. Kueri daftar baku hanya dipakai bila pesan asli
-# memuat kata yang berkaitan dengan padi, hama/penyakit, atau permintaan daftar
-# dan lanjutan ("jenis", "lainnya"); selain itu dijawab di luar cakupan.
+# Pengaman pesan di luar topik. "kenal dafa ga?" dan "dafa" pernah dipahami LLM
+# sebagai permintaan daftar hama dan penyakit padi ("dafa" dikira "daftar").
+# Pesan yang sama sekali tidak memuat kata yang berkaitan dengan padi, hama,
+# penyakit, gejala, atau pengendalian langsung dijawab di luar cakupan, tanpa
+# mencari dokumen. Dalam percakapan yang sedang berjalan, pertanyaan lanjutan
+# singkat ("terus?", "kenapa?", "obatnya?") tetap diproses.
 KATA_RANAH = set("""
 hama penyakit padi tanaman sawah daun batang akar bulir malai gabah beras bibit
 benih serangga ulat jamur bakteri virus gejala opt pestisida panen tanam pupuk
 lain lainnya selain lagi sebut sebutkan sebutin jenis macam daftar contoh
+kuning menguning layu kering mengering busuk membusuk bercak bintik kerdil mati
+puso hampa rebah coklat cokelat putih hitam merah oranye jingga lubang berlubang
+gerek ngengat larva telur kepompong kepik belalang tikus keong burung walang
+anakan rumpun lahan tanah irigasi semprot disemprot obat insektisida fungisida
+herbisida bakterisida gulma urea npk varietas inpari ciherang semai persemaian
+petani tani penyuluh serang menyerang diserang terserang kena
 rice paddy pest pests disease diseases
 """.split())
+KATA_LANJUTAN = set("""
+terus lalu lanjut kenapa mengapa gimana bagaimana gmn gmna kalau kalo klo itu
+tersebut mana maksud maksudnya jelaskan jelasin detail rinci juga
+""".split())
 PESAN_DI_LUAR_TOPIK = (
-    "Maaf, Tanya Padi hanya bisa menjawab pertanyaan tentang hama dan penyakit "
-    "tanaman padi. Silakan tanyakan hal yang berkaitan dengan padi."
+    "Maaf, pesan ini belum bisa dijawab. Tanya Padi hanya membahas hama dan "
+    "penyakit tanaman padi. Kalau ada salah ketik, coba tulis ulang pertanyaan Anda."
 )
 
 
@@ -842,6 +854,17 @@ def ada_kata_ranah(teks: str) -> bool:
     if saran.cari_topik(teks):
         return True
     return any(k in KATA_RANAH or _aspek_kata(k) for k in _token(teks))
+
+
+def di_luar_topik(teks: str, riwayat: list[dict] | None = None) -> bool:
+    """True bila pesan tidak berkaitan dengan padi dan bukan pertanyaan lanjutan."""
+    if ada_kata_ranah(teks):
+        return False
+    if riwayat:
+        kata = re.findall(r"[a-z0-9]+", (teks or "").lower())
+        if any(k in KATA_LANJUTAN or k.endswith("nya") for k in kata):
+            return False
+    return True
 
 
 PESAN_DI_LUAR_CAKUPAN = (
@@ -909,7 +932,7 @@ def answer_percakapan(question: str, top_k: int | None = None, model: str | None
             "usage": _usage(hasil),
         }
 
-    if kueri in KUERI_DAFTAR.values() and not ada_kata_ranah(question):
+    if di_luar_topik(question, riwayat):
         return {
             "answer": PESAN_DI_LUAR_TOPIK,
             "contexts": [],

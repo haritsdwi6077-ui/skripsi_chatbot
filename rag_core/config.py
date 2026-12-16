@@ -58,6 +58,10 @@ CHUNK_SIZE = int(os.environ.get("CHUNK_SIZE", "1200"))
 CHUNK_OVERLAP = int(os.environ.get("CHUNK_OVERLAP", "180"))
 
 REQUEST_TIMEOUT = int(os.environ.get("REQUEST_TIMEOUT", "60"))
+# Bila LLM menolak karena batas token per menit (HTTP 429), tunggu sesuai jeda
+# yang diminta penyedia lalu coba lagi, paling lama sekian detik total. Batas ini
+# menjaga satu permintaan tetap di bawah batas waktu fungsi Vercel (60 detik).
+LLM_MAKS_TUNGGU_LIMIT = float(os.environ.get("LLM_MAKS_TUNGGU_LIMIT", "20"))
 
 # --- Gaya jawaban mode RAG ---
 
